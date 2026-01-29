@@ -1,0 +1,40 @@
+services:
+  app:
+    image: node:22-alpine
+    working_dir: /app
+
+    volumes:
+      - ./:/app
+      - /app/node_modules
+      - /app/.next
+
+    restart: unless-stopped
+    
+    env_file:
+      - .env
+
+    environment:
+      NODE_ENV: production
+      CI: "true"
+
+    command: >
+      sh -c "        
+        npm install -g pnpm &&
+        pnpm install --frozen-lockfile --reporter=append-only &&
+        pnpm build &&
+        pnpm start
+      "
+
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.${APP_NAME}.rule=Host(`${APP_DOMAIN}`)"
+      - "traefik.http.routers.${APP_NAME}.entrypoints=web,websecure"
+      - "traefik.http.routers.${APP_NAME}.tls=true"
+      - "traefik.http.routers.${APP_NAME}.tls.certresolver=letsencrypt"
+      - "traefik.http.services.${APP_NAME}.loadbalancer.server.port=3000"
+
+networks:
+  proxy:
+    external: true
